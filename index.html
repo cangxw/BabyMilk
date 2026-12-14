@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5faf9">
+  <title>奶泡日记 · 宝宝喂养与护理记录</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <a class="brand" href="./"><img src="logo.svg" alt="">奶泡日记</a>
+    <nav>
+      <button data-act="home" class="active"><i data-icon="book"></i>日常记录</button>
+      <button data-act="voice" class="voice-link"><i data-icon="mic"></i>语音记录</button>
+      <button data-act="stats"><i data-icon="chart"></i>数据统计</button>
+    </nav>
+    <div class="tools">
+      <button data-act="profile" aria-label="宝宝资料"><svg class="avatar" aria-hidden="true"><use href="art.svg#bear"/></svg><span id="nickname">宝宝</span><i data-icon="down"></i></button>
+      <span></span>
+      <button data-act="settings" aria-label="设置与备份"><i data-icon="settings"></i></button>
+    </div>
+  </div></header>
+  <main class="wrap" id="main"></main>
+  <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+  <div role="status" id="toast"></div>
+  <noscript>请打开浏览器的 JavaScript 功能以使用奶泡日记。</noscript>
+</body>
+</html>
