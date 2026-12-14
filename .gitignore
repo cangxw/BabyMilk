@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+*.log
+*.zip
+.openai/
+backups/
+奶泡日记-*.json
+phone.png
