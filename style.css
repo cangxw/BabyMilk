@@ -41,6 +41,9 @@ main.wrap{padding-top:30px;padding-bottom:24px}
 .hero,.panel,.tile{border-radius:24px}
 .hero{background:linear-gradient(108deg,#d8f6ed 0%,#e0f8ee 49%,#c9f1e8);position:relative;isolation:isolate;overflow:hidden;padding:35px 0 38px 4%;border:1px solid #cef0e6}
 .scene{height:96%;position:absolute;bottom:0;right:0;z-index:-1;mask-image:linear-gradient(to right,transparent,black 7%)}
+.last-feed{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;width:58%;margin-top:16px;color:var(--text)}
+.last-feed time{margin-left:4px;font-size:16px}
+@media(min-width:721px){.scene{max-width:42%;object-fit:contain;object-position:right bottom}}
 .overview{gap:27px}
 h1{font-size:28px;line-height:1.35;letter-spacing:1px;gap:10px;color:#203f41}
 .sun{width:32px;height:32px}
@@ -219,6 +222,7 @@ fieldset,legend{border:none;padding:0;margin:0;min-width:0}
  .datebar button{min-width:30px;height:34px}
  .date span{font-size:12px}
  .metrics{margin:0;width:100%;padding:16px 3px 18px;background:#ffffff59}
+ .last-feed{width:100%;margin:0;justify-content:center;background:#ffffff59;padding:0 10px 12px;font-size:13px}
  .metrics>div>div{font-size:13px;margin-bottom:6px}
  .metrics strong{font-size:26px}
  .metrics .long{font-size:clamp(17px,5vw,24px)}
@@ -321,7 +325,7 @@ nav .voice-link{color:#108f7c}
 .gate .top{justify-content:center}
 .welcome{max-width:440px;overflow:hidden;margin:3vh auto;background:white;border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow)}
 .scene-box{background:linear-gradient(125deg,#e8faf0,#c9f1e8);display:flex;justify-content:end}
-.scene-box img{width:95%;max-height:195px;object-fit:contain;object-position:bottom right}
+.scene-box img{width:95%;aspect-ratio:480/232;max-height:195px;object-fit:contain;object-position:bottom right}
 .welcome-body{padding:26px;display:grid;gap:12px;text-align:center}
 .welcome-body h1{justify-content:center;font-size:23px}
 .welcome-body p{overflow-wrap:anywhere}

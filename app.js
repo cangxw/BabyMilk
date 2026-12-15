@@ -1,7 +1,7 @@
 import {types, colors, amounts, textures, kinds, today, timeNow, offset, validDate, hasStool, totals, validate} from './model.js'
 import {bootLanguage,language,languages,say,t} from './i18n.js'
 import {asMl,asOz,examples as phrases,transcribe} from './speech.js'
-import {paper,applyTheme,readTheme,themeButton,themeChoices} from './theme.js'
+import {paper,applyTheme,readTheme,themeButton,themeChoices,themeImage} from './theme.js'
 import {mark} from './marks.js'
 applyTheme(readTheme())
 bootLanguage()
@@ -109,9 +109,6 @@ function timelineHeader(){
   const options=['all',...Object.keys(types)]
   const label=k=>k==='all'?'全部':types[k][1]
   const count='<span class="count" aria-live="polite"></span>'
-  if(paper)return `<h2>${say(day===today()?'今天的记录':'当日记录','記録','Entries')}${count}</h2>
-    <div class="choose-kind">${icon('down')}<select aria-label="${say('筛选记录','絞り込み','Filter entries')}" id="kindFilter">
-    ${options.map(k=>`<option value="${k}" ${filter===k?'selected':''}>${t(label(k))}</option>`).join('')}</select></div>`
   return `<h2>${icon('clock')}记录时间轴${count}</h2>
     <div class="filters">${options.map(k=>`<button data-act="filter" data-value="${k}">${label(k)}</button>`).join('')}</div>`
 }
@@ -120,10 +117,10 @@ function timeline(entries) {
    <div class="panel-head">${timelineHeader()}</div>
    <div class="list">${entries.map(e=>`<button data-act="edit" data-value="${e.id}" class="entry ${e.type}" ${hasStool(e)?'data-stool':''}>
     <time>${e.time}</time><span class="marker">${art(e.type)}</span>
-    <span class="description"><strong>${types[e.type][paper?1:0]}</strong><span>${details(e)}</span>${e.note?`<small class="literal">${escape(e.note)}</small>`:''}${cloud?`<small class="literal author">${escape(cloud.author(e))}</small>`:''}</span>${paper?'':icon('right')}
+    <span class="description"><strong>${types[e.type][0]}</strong><span>${details(e)}</span>${e.note?`<small class="literal">${escape(e.note)}</small>`:''}${cloud?`<small class="literal author">${escape(cloud.author(e))}</small>`:''}</span>${icon('right')}
    </button>`).join('')}</div>
    <div class="blank">${art('empty')}<h3></h3>
-   <p>${paper?say('点上方图标添加记录','上のアイコンから記録できます','Tap an icon above to log an entry'):'点击上方卡片，记下宝宝的日常吧'}</p></div>
+   <p>点击上方卡片，记下宝宝的日常吧</p></div>
   </section>`
 }
 // Keep the illustration, quick actions and focused filter mounted while filtering.
@@ -147,33 +144,20 @@ function applyTimelineFilter() {
     blank.querySelector('h3').textContent=say(when+'还没有'+(filter==='all'?'':types[filter][1])+'记录','まだ記録がありません','No entries for this day')
   }
 }
-function paperOverview(list){
+function lastFeed(list){
   const last=list.find(e=>e.type==='breast'||e.type==='formula')
-  const info=last ? t(types[last.type][1])+' · '+details(last) : say('当天还没有喂奶记录','授乳記録なし','No feed recorded')
-  return `<div class="page-start">
-    <div class="date-line">${calendar()}
-      ${day!==today()?'<button data-act="today" class="back-now">今天</button>':''}
-      <button data-act="remind" aria-label="喂奶提醒" class="alert">${mark('bell')}<small id="due"></small></button>
-    </div>
-    <section class="last-feed">
-      <div><h1>${day===today()?say('上次喂奶','前回の授乳','Last feed'):say('当天最后一次喂奶','この日の最後の授乳','Last feed that day')}</h1>
-      <strong>${last?.time||'—:—'}</strong><p>${info}</p></div>
-      <img src="ribbon.svg" alt="">
-    </section>
-    ${summary(totals(list))}
-    <section class="quick" aria-label="快速添加记录">
-      ${Object.keys(types).map(k=>`<button data-act="new" data-value="${k}" aria-label="${types[k][0]}">${art(k)}<span>${types[k][1]}</span></button>`).join('')}
-    </section>
-  </div>`
+  if(!last)return ''
+  const label=day===today()?say('上次喂奶','前回の授乳','Last feed'):say('当天最后一次喂奶','この日の最後の授乳','Last feed that day')
+  return `<p class="last-feed"><span>${label} <time>${last.time}</time></span><span>${t(types[last.type][1])} · ${details(last)}</span></p>`
 }
 function home() {
   const list=data.entries.filter(e=>e.date===day).sort((a,b)=>b.time.localeCompare(a.time))
-  if(paper)return paperOverview(list)+timeline(list)
   return `<section class="hero">
-    <img src="field.svg" class="scene" alt="">
+    <img src="${themeImage()}" class="scene" alt="">
     <div class="overview"><h1>${day===today()?'今日概览':'当日概览'}${art('sun')}</h1>${calendar()}
     ${day!==today()?'<button data-act="today" class="return">今天</button>':''}</div>
     ${summary(totals(list))}
+    ${lastFeed(list)}
   </section>
   <section class="quick" aria-label="快速添加记录">
     ${categories.map(t=>`<button class="tile ${t}" data-act="new" data-value="${t}">${art(t)}<span>${types[t][0]}</span><span class="plus">${icon('plus')}</span></button>`).join('')}
@@ -425,9 +409,6 @@ document.addEventListener('click',e=>{
     default:return
   }
   render()
-})
-main.addEventListener('change',e=>{
-  if(e.target.id==='kindFilter'){filter=e.target.value;applyTimelineFilter()}
 })
 dialog.addEventListener('change',e=>{
   if(e.target.name==='kind') $('#stool').hidden=!hasStool({type:'diaper',kind:e.target.value})

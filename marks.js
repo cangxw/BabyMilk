@@ -5,6 +5,5 @@ const marks={
  poop:'<path d="M10 21q-2-6 5-8c5-1 5-5 3-8 7 0 10 5 9 10 5 0 7 5 4 8 7 3 5 10-1 10L10 33c-7 0-8-10 0-12Z" fill="#e6b389"/><path d="M10 21q3-1 6-1m15 3-4-1m-5-6 5-1M15 25v1m9-1v1m-6 2q2 2 4 0" stroke-width="1.65"/>',
  sleep:'<path fill="#bdc8ed" d="M24 6A15 15 0 1 0 35 24C21 30 14 14 24 6Z"/><path d="M12 23q2 3 5 1M31 6q1 6 6 6-5 1-6 6-1-5-6-6 5 0 6-6Z" fill="#ffd973" stroke-width="1.6"/>',
  growth:'<g transform="rotate(32 20 20)"><rect x="12" y="4" width="16" height="32" rx="2" fill="#fbda85"/><path d="M13 10h7m-7 5h4m-4 5h7m-7 5h4m-4 5h7" stroke-width="1.75"/></g>',
- bell:'<path d="M6 28q4-4 4-12a10 10 0 0 1 20 0q0 8 4 12ZM17 33q3 5 6 0M20 4V2"/>',
 }
-export const mark=name=>`<svg class="mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${marks[name]}</svg>`
+export const mark=name=>`<svg class="art ${name}" viewBox="0 0 40 40" fill="none" stroke="#423932" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${marks[name]}</svg>`
