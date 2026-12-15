@@ -7,11 +7,18 @@
   <title>奶泡日记 · 宝宝喂养与护理记录</title>
   <link rel="icon" href="logo.svg">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="paper.css" id="paperStyle" media="not all">
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <header><div class="wrap top">
-    <a class="brand" href="./"><img src="logo.svg" alt="">奶泡日记</a>
+    <a class="brand" href="./" aria-label="奶泡日记">
+      <img src="logo.svg" alt=""><span>奶泡日记</span>
+      <svg viewBox="0 0 119 43" fill="none" stroke="currentColor" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 30V15m0 7c0-10 14-12 14-1v9m0-8c0-10 14-12 14-1v9m11-15v15M55 6v20q0 5 4 4m8 10V15"/>
+        <circle cx="75" cy="22.5" r="8.2"/><circle cx="99" cy="22.5" r="8.2"/><circle cx="44" cy="5.6" r="3.9" fill="#db603c" stroke="none"/>
+      </svg>
+    </a>
     <nav>
       <button data-act="home" class="active"><i data-icon="book"></i>日常记录</button>
       <button data-act="voice" class="voice-link"><i data-icon="mic"></i>语音记录</button>

@@ -1,7 +1,7 @@
 import {build} from 'esbuild'
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises'
 const demo=process.argv.includes('--demo')
-const files=['logo.svg','art.svg','field.svg','style.css']
+const files=['logo.svg','art.svg','field.svg','ribbon.svg','style.css','paper.css']
 await mkdir('dist',{recursive:true})
 for(const f of files)await copyFile(f,'dist/'+f)
 const html=(await readFile('index.html','utf8')).replace('<head>', '<head>\n  <meta name="cloud" content="'+(demo?'demo':'firebase')+'">')

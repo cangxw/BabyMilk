@@ -1,4 +1,5 @@
 import {connect} from './connect.js'
+import {themeButton,themeImage} from '../theme.js'
 import {offset,setZone,today,validate} from '../model.js'
 const $=s=>document.querySelector(s)
 const noop=()=>{}
@@ -124,11 +125,11 @@ export function createCloud(ctx){
    else if(families!==null)controls=(current?(babies&&owner()?button('add','添加宝宝','','primary'):''):
      (invite?button('join','接受邀请','','primary')+button('ignore','忽略邀请'):button('create','创建家庭','','primary')+button('join','我有邀请码')))+
      (current?button('settings','管理家庭'):'')
-   main.innerHTML=`<div class="welcome"><div class="scene-box"><img src="field.svg" alt=""></div>
+   main.innerHTML=`<div class="welcome"><div class="scene-box"><img src="${themeImage()}" alt=""></div>
      <div class="welcome-body">${demo()}<h1>${busyPage}</h1>
      <p>${user?esc(user.email||''):'喂养、换尿布和成长记录，受邀家人可共同查看。'}</p>
      ${controls}${user?button('logout','退出登录')+(families?.length===0?button('deleteAccount','注销账号'):''):'<details class="privacy"><summary>数据与隐私</summary><p>Google 用于登录。家庭资料和记录存放在东京的 Firebase 数据库，家庭成员可以查看和导出所有宝宝的记录。请使用昵称。管理员可删除家庭，退出所有家庭后可注销账号。</p></details>'}
-     <p role="alert" id="gate-error"></p></div></div>`
+     <p role="alert" id="gate-error"></p></div></div>${themeButton()}`
  }
  function bar(){
    return `<div class="family-bar"><button data-family="settings">${icon('lock')}<b class="literal">${esc(current.name)}</b>${icon('down')}</button>
@@ -191,6 +192,7 @@ export function createCloud(ctx){
    const admin=owner()
    sheet('家庭与账号',`<div class="info"><strong class="literal">${esc(current.name)}</strong> · ${admin?'管理员':'家庭成员'}
     <p class="literal">${esc(user.email||'')}</p><p>家庭记录保存在云端，所有成员均可查看。</p></div>
+    ${themeButton()}
     ${button('profiles',art('bear')+'切换宝宝'+`<span class="literal">${esc(baby?.name||'')}</span>`)}
     ${button('members','家庭成员'+`<span>${current.users.length}</span>`)}
     ${admin?button('invite','邀请家人'):''}

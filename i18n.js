@@ -4,6 +4,11 @@ const messages=`奶泡日记|ミルク日記|Milk Diary
 语音记录|音声入力|Voice
 宝宝资料|赤ちゃんの情報|Baby profiles
 设置与备份|設定とバックアップ|Settings & backup
+切换主题|テーマを変更|Change theme
+清新薄荷|ミント|Fresh Mint
+奶油手帐|クリーム手帳|Cream Journal
+仅在当前浏览器生效，家人可以各自选择。|このブラウザだけに適用されます。家族それぞれが選べます。|Only applies to this browser. Each family member can choose their own theme.
+主题已切换，但浏览器未能保存偏好。|変更しましたが、設定を保存できませんでした。|Theme changed, but the browser could not save your preference.
 宝宝|赤ちゃん|Baby
 今日概览|今日のまとめ|Today
 当日概览|この日のまとめ|Summary
