@@ -1,5 +1,6 @@
 import {connect} from './connect.js'
 import {themeButton,themeImage} from '../theme.js'
+import {portrait,editAvatar} from '../avatar.js'
 import {offset,setZone,today,validate} from '../model.js'
 const $=s=>document.querySelector(s)
 const noop=()=>{}
@@ -19,7 +20,7 @@ const message=err=>({
 }[err.code||err.message]||'操作未完成，请检查网络和权限后重试。')
 
 export function createCloud(ctx){
- const {main,dialog,sheet,save,toast,error,escape:esc,download,render,art,icon,key,select,saved}=ctx
+ const {main,dialog,sheet,save,toast,error,escape:esc,download,render,icon,key,select,saved}=ctx
  const button=(action,text,id='',cls='option')=>`<button type="button" class="${cls}" data-family="${action}" data-id="${esc(id)}">${text}</button>`
  let auth,user,api,families=null,current=null,babies=null,baby=null
  let stopFamilies=noop,stopBabies=noop,stopRows=noop,rangeKey='',failed=false,busy=false
@@ -77,7 +78,7 @@ export function createCloud(ctx){
      if(wanted){wantedBaby='';return switchBaby(wanted)}
      const selected=rows.find(b=>b.id===baby?.id)
      if(!selected) switchBaby(rows[0])
-     else if(selected.name!==baby.name){baby=selected;rangeKey='';select(baby,[])}
+     else if(selected.name!==baby.name||selected.avatar!==baby.avatar){baby=selected;select(baby)}
    },fail)
  }
  function onUser(actions,account,store){
@@ -185,15 +186,16 @@ export function createCloud(ctx){
      })
  }
  function profiles(){
-   sheet('切换宝宝',babies.map(b=>button('switchBaby',art('bear')+`<b class="literal">${esc(b.name)}</b><span>${esc(b.birthday)}</span>${b.id===baby?.id?'✓':''}`,b.id)).join('')+
-    (owner()?button('add',icon('plus')+'添加宝宝')+(baby?button('rename','修改当前宝宝昵称'):''):'')+button('settings','管理家庭'))
+   sheet('切换宝宝',babies.map(b=>button('switchBaby',portrait(b.avatar)+`<b class="literal">${esc(b.name)}</b><span>${esc(b.birthday)}</span>${b.id===baby?.id?'✓':''}`,b.id)).join('')+
+    (owner()&&baby?button('avatar',icon('camera')+'更换宝宝头像')+button('rename','修改当前宝宝昵称'):'')+
+    (owner()?button('add',icon('plus')+'添加宝宝'):'')+button('settings','管理家庭'))
  }
  function settings(){
    const admin=owner()
    sheet('家庭与账号',`<div class="info"><strong class="literal">${esc(current.name)}</strong> · ${admin?'管理员':'家庭成员'}
     <p class="literal">${esc(user.email||'')}</p><p>家庭记录保存在云端，所有成员均可查看。</p></div>
     ${themeButton()}
-    ${button('profiles',art('bear')+'切换宝宝'+`<span class="literal">${esc(baby?.name||'')}</span>`)}
+    ${button('profiles',portrait(baby?.avatar)+'切换宝宝'+`<span class="literal">${esc(baby?.name||'')}</span>`)}
     ${button('members','家庭成员'+`<span>${current.users.length}</span>`)}
     ${admin?button('invite','邀请家人'):''}
     ${baby?button('export',icon('download')+'导出当前宝宝的记录'):''}
@@ -247,6 +249,15 @@ export function createCloud(ctx){
   list:()=>sheet('我的家庭',families.map(f=>button('switchFamily',`<b class="literal">${esc(f.name)}</b>${f.id===current.id?' ✓':''}`,f.id)).join('')+button('create','创建家庭')+button('join','加入家庭')),
   switchFamily:id=>switchFamily(families.find(f=>f.id===id)),
   switchBaby:id=>switchBaby(babies.find(b=>b.id===id)),
+  avatar:()=>{
+    if(!owner()||!baby)return
+    const fid=current.id,bid=baby.id
+    editAvatar(ctx,baby,value=>task(async()=>{
+      if(!owner()||current?.id!==fid||baby?.id!==bid)return
+      await api.setAvatar(fid,bid,value)
+      if(current?.id===fid&&baby?.id===bid){dialog.close();toast('头像已更新')}
+    }),true)
+  },
   add:()=>form('添加宝宝',babyFields(),'添加宝宝',async f=>{
     const id=await api.addBaby(current.id,{name:f.baby,birthday:f.birthday})
     dialog.close()

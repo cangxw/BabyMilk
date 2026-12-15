@@ -3,6 +3,7 @@ import {bootLanguage,language,languages,say,t} from './i18n.js'
 import {asMl,asOz,examples as phrases,transcribe} from './speech.js'
 import {paper,applyTheme,readTheme,themeButton,themeChoices,themeImage} from './theme.js'
 import {mark} from './marks.js'
+import {portrait,editAvatar} from './avatar.js'
 applyTheme(readTheme())
 bootLanguage()
 let ounces=false
@@ -23,6 +24,7 @@ const paths={
   close:'<path d="m6 6 12 12M6 18 18 6"/>',
   download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/>',
   upload:'<path d="M12 15V3m-5 5 5-5 5 5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/>',
+  camera:'<path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/>',
   trash:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 11v5m4-5v5"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>'
 }
@@ -40,7 +42,7 @@ const categories = ['breast','formula','diaper','poop']
 let data={version:1,name:'宝宝',entries:[]}
 let storageOK = true
 let view='home', day=today(), lastDay=day, filter='all', metric='breast'
-let toastTimer
+let toastTimer,shownAvatar
 function toast(msg) {
   clearTimeout(toastTimer)
   const el = $('#toast')
@@ -190,6 +192,9 @@ function stats() {
 }
 function render() {
   if(hosted && !cloud?.ready){
+    $('.avatar').replaceChildren()
+    shownAvatar=null
+    $('#nickname').textContent=''
     document.body.classList.add('gate')
     if(cloud)cloud.gate()
     return
@@ -197,6 +202,10 @@ function render() {
   document.body.classList.remove('gate')
   if(cloud)cloud.range(day)
   $('#nickname').textContent=data.name
+  if(shownAvatar!==(data.avatar||'bear')){
+    shownAvatar=data.avatar||'bear'
+    $('.avatar').innerHTML=portrait(shownAvatar)
+  }
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.act===view))
   main.innerHTML=(storageOK?'':'<p class="warning">无法读取本机记录，已暂停保存。请检查浏览器的存储权限和设备日期。</p>')+
     (cloud?.bar()||'')+(view==='home'?home():stats())+
@@ -300,7 +309,9 @@ function confirmDelete(e) {
 }
 function profile() {
   if(cloud)return cloud.profiles()
-  sheet(art('bear')+'宝宝资料',`<label>宝宝昵称<input name="nickname" type="text" maxlength="16" required value="${escape(data.name)}"></label>`,save('保存'),'profile')
+  sheet('宝宝资料',`<button type="button" class="option" id="pickAvatar">${portrait(data.avatar)}更换宝宝头像${icon('right')}</button>
+    <label>宝宝昵称<input name="nickname" type="text" maxlength="16" required value="${escape(data.name)}"></label>`,save('保存'),'profile')
+  $('#pickAvatar').onclick=()=>editAvatar({sheet,dialog,save,error,icon,escape},data,avatar=>commit({...data,avatar},'头像已更新'))
   $('#profile').onsubmit=e=>{
     e.preventDefault()
     const name=e.target.nickname.value.trim()
@@ -310,7 +321,7 @@ function profile() {
 }
 function settings() {
   if(cloud)return cloud.settings()
-  sheet('设置与备份',`${themeButton()}<button type="button" data-act="profile" class="option">${art('bear')}宝宝资料<span>${escape(data.name)}</span>${icon('right')}</button>
+  sheet('设置与备份',`${themeButton()}<button type="button" data-act="profile" class="option">${portrait(data.avatar)}宝宝资料<span>${escape(data.name)}</span>${icon('right')}</button>
     <div class="info"><strong>本机共 ${data.entries.length} 条记录</strong>
     <p>记录只保存在当前设备的此浏览器中，不会自动同步。清除网站数据或更换访问地址前，请导出备份并妥善保管。</p></div>
     <button class="option" data-act="download" type="button">${icon('download')}导出备份<span>JSON</span>${icon('right')}</button>
@@ -436,8 +447,8 @@ if(hosted){
   main.innerHTML='<p class="loading">正在连接家庭日记…</p>'
   import('./cloud/ui.js').then(({createCloud})=>{
     cloud=createCloud({main,dialog,sheet,save,toast,error,escape,download,render,art,icon,key,
-      select(profile,entries,reset=false){
-        data={version:1,name:profile?.name||'宝宝',entries}
+      select(profile,entries=data.entries,reset=false){
+        data={version:1,name:profile?.name||'宝宝',avatar:profile?.avatar,entries}
         if(reset){dialog.close();day=lastDay=today();filter='all';view='home'}
         render()
       },

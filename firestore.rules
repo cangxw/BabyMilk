@@ -1,7 +1,9 @@
 rules_version = '2';
 // families/{id}: owner UID, member UIDs and aliases, family name and reporting time zone.
 // invites/{token}: random single-use token pointing to a family, created at server time.
-// babies/{id}: nickname, optional birthday. entries/{id}: immutable author, revision,
+// babies/{id}: nickname, birthday or '', optional avatar (preset ID or base64 JPEG
+// up to 24 KiB decoded). Family members read, only the family owner writes.
+// entries/{id}: immutable author, revision,
 // local date/time, note and values specific to the selected activity.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -65,8 +67,14 @@ service cloud.firestore {
         (leave(request.resource.data,resource.data) || join(request.resource.data,resource.data))));
 
       match /babies/{bid} {
+        function validAvatar(a) {
+          return a is string && a.size() <= 32768 &&
+            (a in ['bear','rabbit','cat','panda','chick','dog'] ||
+             (a.size() >= 128 && a.size() % 4 == 0 && a.matches('^/9j/[A-Za-z0-9+/]+={0,2}$')));
+        }
         function validBaby(d) {
-          return d.keys().hasOnly(['name','birthday']) && short(d.name) && d.name.size() <= 16
+          return d.keys().hasOnly(['name','birthday','avatar']) && validAvatar(d.get('avatar','bear'))
+            && short(d.name) && d.name.size() <= 16
             && d.birthday is string && (d.birthday == '' || d.birthday.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
         }
         allow read: if member(fid);

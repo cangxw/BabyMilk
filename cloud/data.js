@@ -55,6 +55,7 @@ export function household(db,uid){
       return ref.id
     },
     rename:(id,b,name)=>updateDoc(baby(id,b),{name}),
+    setAvatar:(id,b,avatar)=>updateDoc(baby(id,b),{avatar}),
     async save(id,b,entry,prior){
       const ref=doc(entries(id,b),entry?.id||prior.id)
       return runTransaction(db,async tx=>{

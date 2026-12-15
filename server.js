@@ -3,7 +3,7 @@ import { networkInterfaces } from 'node:os'
 import { readFile } from 'node:fs/promises'
 
 const port = Number(process.env.PORT || 8766)
-const files = ['index.html','app.js','model.js','i18n.js','speech.js','theme.js','marks.js','style.css','paper.css','art.svg','field.svg','ribbon.svg','logo.svg']
+const files = ['index.html','app.js','model.js','i18n.js','speech.js','theme.js','marks.js','avatar.js','style.css','paper.css','art.svg','field.svg','ribbon.svg','logo.svg']
 const mime = {html:'text/html',css:'text/css',svg:'image/svg+xml',js:'text/javascript'}
 const server = http.createServer(async (req,res)=>{
   let file = req.url.split('?')[0].slice(1) || 'index.html'
@@ -14,7 +14,7 @@ const server = http.createServer(async (req,res)=>{
       'Content-Type':mime[file.split('.').pop()]+'; charset=utf-8',
       'Cache-Control':'no-cache',
       'X-Content-Type-Options':'nosniff',
-      'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
+      'Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
     }).end(body)
   } catch { res.writeHead(500).end() }
 })

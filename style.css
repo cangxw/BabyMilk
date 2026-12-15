@@ -127,7 +127,7 @@ dialog::backdrop{background:#142b304f;backdrop-filter:blur(3px)}
 .error:not(:empty){padding:0 24px 16px;font-size:14px}
 label,legend{display:block;font-weight:600;font-size:15px}
 .optional{color:var(--muted);font-size:13px;font-weight:400}
-textarea,input:not([type=radio],[type=file]),.counter{width:100%;display:block;border:1px solid #dae5e1;background:#fafcfb;border-radius:12px;font-weight:400;font-size:16px;min-width:0;height:46px;padding:0 12px;margin-top:9px;appearance:none}
+textarea,input:not([type=radio],[type=file],[type=range]),.counter{width:100%;display:block;border:1px solid #dae5e1;background:#fafcfb;border-radius:12px;font-weight:400;font-size:16px;min-width:0;height:46px;padding:0 12px;margin-top:9px;appearance:none}
 textarea{resize:vertical;height:72px;padding:10px 12px}
 .dates{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
 .dates label{min-width:0}
@@ -391,7 +391,8 @@ select{font:inherit;color:inherit;display:block;width:100%;background:#fafcfb;bo
  .tile:lang(en) .art,.tile:lang(ja) .art{width:32px;height:32px}
 }
 @media(max-width:359px){
- .tools .avatar{display:none}
+ .tools .avatar{width:24px;height:24px}
+ .tools #nickname{display:none}
  #nickname{max-width:2.8em}
  .brand:lang(ja){font-size:14px}
  .tile:lang(en){font-size:13px}
@@ -450,3 +451,20 @@ details summary{cursor:pointer}
 .theme-choices b{color:var(--teal);font-size:16px}
 .theme-choices [aria-pressed=false] b{visibility:hidden}
 @media(max-width:360px){.theme-choices span{font-size:13px;padding:10px 6px}}
+
+.avatar,.portrait{flex:none}
+.portrait{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.option .portrait{width:38px;height:38px}
+.portrait-editor{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.portrait-editor strong{max-width:100%}
+.portrait-preview,.portrait-editor canvas{width:clamp(110px,24dvh,166px);aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 4px var(--line)}
+.portrait-editor canvas{touch-action:none;cursor:grab}
+.portrait-editor canvas:active{cursor:grabbing}
+.portrait-choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;gap:8px}
+.portrait-choices button{border-radius:50%;aspect-ratio:1;padding:3px;border:2px solid transparent}
+.portrait-choices [aria-pressed=true]{border-color:var(--teal)}
+.portrait-adjust{width:min(100%,280px)}
+.portrait-adjust label{display:flex;gap:12px;align-items:center;justify-content:center;font-size:14px}
+.portrait-adjust input{flex:1;min-width:0;accent-color:var(--teal);height:36px}
+.photo-picker{min-height:46px;border-radius:14px;color:var(--teal);border:1px solid var(--line);font-weight:600;width:100%}
+@media(max-width:395px){.portrait-choices{grid-template-columns:repeat(3,54px);justify-content:center;gap:8px 20px}}

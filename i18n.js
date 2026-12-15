@@ -3,6 +3,23 @@ const messages=`奶泡日记|ミルク日記|Milk Diary
 数据统计|統計|Trends
 语音记录|音声入力|Voice
 宝宝资料|赤ちゃんの情報|Baby profiles
+更换宝宝头像|アイコンを変更|Change baby picture
+保存头像|アイコンを保存|Save picture
+头像已更新|アイコンを更新しました|Picture updated
+小熊|くま|Bear
+小兔|うさぎ|Rabbit
+小猫|ねこ|Cat
+熊猫|パンダ|Panda
+小鸡|ひよこ|Chick
+小狗|いぬ|Puppy
+上传照片|写真を選ぶ|Choose photo
+拖动照片调整位置|写真をドラッグして位置を調整|Drag the photo to reposition it
+缩放|ズーム|Zoom
+保存后仅家庭成员可见。只上传压缩后的头像。|保存すると家族だけが見られます。圧縮した画像のみを送信します。|Only family members can see the saved picture. Only the compressed image is uploaded.
+头像仅保存在此浏览器中。|このブラウザにのみ保存されます。|This picture is saved only in this browser.
+正在处理照片…|写真を処理中…|Processing photo…
+无法读取照片，请选择 20 MB 以内的 JPG、PNG 或 WebP 图片。|写真を読み込めません。20 MB 以下の JPG、PNG、WebP を選んでください。|Unable to read this photo. Choose a JPG, PNG or WebP up to 20 MB.
+照片压缩失败，请换一张照片。|写真を圧縮できません。別の写真を選んでください。|Could not compress the photo. Try a different picture.
 设置与备份|設定とバックアップ|Settings & backup
 切换主题|テーマを変更|Change theme
 清新薄荷|ミント|Fresh Mint
