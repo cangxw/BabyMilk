@@ -87,12 +87,13 @@ footer .icon{width:15px;height:15px}
 time{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
 .marker{display:grid;place-items:center;background:var(--tint);border-radius:100%;width:46px;height:46px}
 .marker svg{width:32px;height:32px}
-.entry:not(:last-child):after{content:"";position:absolute;left:104px;top:calc(50% + 23px);height:calc(50% - 23px);border-left:2px dashed #e4eeea}
-.entry+.entry:before{content:"";position:absolute;left:104px;top:0;height:calc(50% - 23px);border-left:2px dashed #e4eeea}
+.entry[hidden]{display:none}
+.entry:has(~ .entry:not([hidden])):after{content:"";position:absolute;left:104px;top:calc(50% + 23px);height:calc(50% - 23px);border-left:2px dashed #e4eeea}
+.entry:not([hidden])~.entry:before{content:"";position:absolute;left:104px;top:0;height:calc(50% - 23px);border-left:2px dashed #e4eeea}
 .description{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;padding:20px 0;color:#556a6b;font-size:15px;min-width:0;overflow-wrap:anywhere}
 .description strong{min-width:76px;color:var(--text);font-size:17px}
 .description small{width:100%;color:var(--muted);white-space:pre-wrap;font-size:14px}
-.entry+.entry .description{border-top:1px solid var(--line)}
+.entry:not([hidden])~.entry .description{border-top:1px solid var(--line)}
 .entry>.icon{color:#90a6a2}
 .swatch{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .stats,.trends{padding-bottom:30px}
@@ -242,8 +243,8 @@ fieldset,legend{border:none;padding:0;margin:0;min-width:0}
  .marker{width:35px;height:35px}
  .marker svg{width:26px;height:26px}
  .entry>.icon{width:16px}
- .entry:not(:last-child):after,.entry+.entry:before{left:73px;height:calc(50% - 17px)}
- .entry:not(:last-child):after{top:calc(50% + 17px)}
+ .entry:has(~ .entry:not([hidden])):after,.entry:not([hidden])~.entry:before{left:73px;height:calc(50% - 17px)}
+ .entry:has(~ .entry:not([hidden])):after{top:calc(50% + 17px)}
  .description{gap:4px;padding:14px 0;font-size:13px}
  .description strong{width:100%;font-size:15px}
  .description small{font-size:13px}

@@ -102,18 +102,37 @@ function details(e) {
   return items.join(' · ')
 }
 function timeline(entries) {
-  const list=entries.filter(e=>filter==='all'||e.type===filter||(filter==='poop'&&hasStool(e)))
-  const when = day===today()?'今天':'这一天'
-  const emptyText=say(when+'还没有'+(filter==='all'?'':types[filter][1])+'记录','まだ記録がありません','No entries for this day')
   return `<section class="panel timeline">
-   <div class="panel-head"><h2>${icon('clock')}记录时间轴<span class="count">${list.length}</span></h2>
-   <div class="filters">${['all',...Object.keys(types)].map(t=>`<button data-act="filter" data-value="${t}" aria-pressed="${t===filter}">${t==='all'?'全部':types[t][1]}</button>`).join('')}</div></div>
-   ${list.length?`<div class="list">${list.map(e=>`<button data-act="edit" data-value="${e.id}" class="entry ${e.type}">
+   <div class="panel-head"><h2>${icon('clock')}记录时间轴<span class="count" aria-live="polite"></span></h2>
+   <div class="filters">${['all',...Object.keys(types)].map(t=>`<button data-act="filter" data-value="${t}">${t==='all'?'全部':types[t][1]}</button>`).join('')}</div></div>
+   <div class="list">${entries.map(e=>`<button data-act="edit" data-value="${e.id}" class="entry ${e.type}" ${hasStool(e)?'data-stool':''}>
     <time>${e.time}</time><span class="marker">${art(e.type)}</span>
     <span class="description"><strong>${types[e.type][0]}</strong><span>${details(e)}</span>${e.note?`<small class="literal">${escape(e.note)}</small>`:''}${cloud?`<small class="literal">${escape(cloud.author(e))}</small>`:''}</span>${icon('right')}
-   </button>`).join('')}</div>`:`<div class="blank">${art('empty')}<h3>${emptyText}</h3>
-   <p>点击上方卡片，记下宝宝的日常吧</p></div>`}
+   </button>`).join('')}</div>
+   <div class="blank">${art('empty')}<h3></h3>
+   <p>点击上方卡片，记下宝宝的日常吧</p></div>
   </section>`
+}
+// Keep the illustration, quick actions and focused filter mounted while filtering.
+function applyTimelineFilter() {
+  const panel=$('.timeline')
+  for(const button of panel.querySelectorAll('[data-act="filter"]'))
+    button.setAttribute('aria-pressed',String(button.dataset.value===filter))
+  const list=panel.querySelector('.list')
+  let count=0
+  for(const row of list.children){
+    const matches=filter==='all'||row.classList.contains(filter)||(filter==='poop'&&row.hasAttribute('data-stool'))
+    row.hidden=!matches
+    if(matches)count++
+  }
+  panel.querySelector('.count').textContent=count
+  list.hidden=!count
+  const blank=panel.querySelector('.blank')
+  blank.hidden=count>0
+  if(!count){
+    const when=day===today()?'今天':'这一天'
+    blank.querySelector('h3').textContent=say(when+'还没有'+(filter==='all'?'':types[filter][1])+'记录','まだ記録がありません','No entries for this day')
+  }
 }
 function home() {
   const list=data.entries.filter(e=>e.date===day).sort((a,b)=>b.time.localeCompare(a.time))
@@ -165,6 +184,7 @@ function render() {
   main.innerHTML=(storageOK?'':'<p class="warning">无法读取本机记录，已暂停保存。请检查浏览器的存储权限和设备日期。</p>')+
     (cloud?.bar()||'')+(view==='home'?home():stats())+
     `<footer><button data-act="settings">${icon('lock')}${cloud?'家庭管理与备份':'数据仅保存在此浏览器 · 备份与恢复'}</button></footer>`
+  if(view==='home')applyTimelineFilter()
   showReminder()
 }
 function sheet(title, body, controls='', form='') {
@@ -323,7 +343,10 @@ document.addEventListener('click',e=>{
     case 'prev': day=offset(day,-1);break
     case 'next': day=offset(day,1);break
     case 'today': day=today();dialog.close();break
-    case 'filter':filter=value;break
+    case 'filter':
+      if(filter===value)return
+      filter=value
+      return applyTimelineFilter()
     case 'metric':metric=value;break
     case 'see':day=value;view='home';filter='all';break
     case 'new':return edit({type:value,date:day,time:timeNow()})
