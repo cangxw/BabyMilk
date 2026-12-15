@@ -2,7 +2,9 @@ export const types = {
   breast: ['母乳喂养','母乳','母乳时长','分钟'],
   formula: ['奶粉喂养','奶粉','奶粉总量','ml'],
   diaper: ['换尿布','尿布','换尿布','次'],
-  poop: ['大便','大便','大便','次']
+  poop: ['大便','大便','大便','次'],
+  sleep: ['睡眠','睡眠','睡眠时长','分钟'],
+  growth: ['成长','成长','成长','次']
 }
 export const colors = {
   '金黄':'#ffbd32','黄色':'#f5dc50','黄绿':'#abb741','绿色':'#618e56',
@@ -13,8 +15,17 @@ export const textures = ['水样','稀糊状','糊状','软条状','干硬','颗
 export const kinds = ['仅小便','仅大便','大小便','干爽']
 export const pad = n => String(n).padStart(2,'0')
 export const dateKey = d => [d.getFullYear(), pad(d.getMonth()+1), pad(d.getDate())].join('-')
-export const today = () => dateKey(new Date())
-export const timeNow = () => new Date().toTimeString().slice(0,5)
+let zone
+export function setZone(value){
+  zone=value?new Intl.DateTimeFormat('sv-SE',{timeZone:value,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):null
+}
+export function localParts(d=new Date()){
+  if(!zone)return [dateKey(d),d.toTimeString().slice(0,5)]
+  const p=Object.fromEntries(zone.formatToParts(d).map(x=>[x.type,x.value]))
+  return [p.year+'-'+p.month+'-'+p.day,p.hour+':'+p.minute]
+}
+export const today = () => localParts()[0]
+export const timeNow = () => localParts()[1]
 export function offset(day, n) {
   const d = new Date(day+'T12:00')
   d.setDate(d.getDate()+n)
@@ -29,6 +40,7 @@ export function totals(list) {
     if (e.type==='formula') sum.formula+=e.ml
     if (e.type==='diaper') sum.diaper++
     if (hasStool(e)) sum.poop++
+    if(e.type==='sleep')sum.sleep=(sum.sleep||0)+e.minutes
   }
   return sum
 }
@@ -46,6 +58,9 @@ export function validate(data) {
     ids.add(e.id)
     if(e.type==='breast' && (!range(e.left,0,1440) || !range(e.right,0,1440) || !range(e.left+e.right,1,1440))) bad()
     if(e.type==='formula' && !range(e.ml,1,9999)) bad()
+    if(e.type==='sleep' && !range(e.minutes,1,1440))bad()
+    if(e.type==='growth' && !(Number.isFinite(e.height)&&e.height>0&&e.height<=250&&
+      Number.isFinite(e.weight)&&e.weight>0&&e.weight<=200))bad()
     if(e.type==='diaper' && !kinds.includes(e.kind)) bad()
     if(hasStool(e) && (!(e.color==='' || (typeof e.color==='string' && Object.hasOwn(colors,e.color))) ||
         !['',...amounts].includes(e.amount) || !['',...textures].includes(e.texture))) bad()
@@ -75,15 +90,15 @@ export function parseSpeech(input,selected=today(),now=new Date()) {
     .replace(/昨晚/g,'昨天晚上').replace(/昨早/g,'昨天早上')
     .replace(/半个?小时/g,'30分钟').replace(/一刻钟/g,'15分钟')
     .replace(/[零〇一二两三四五六七八九十百千\d]+/g,spokenNumber)
-  const entry={date:selected,time:now.toTimeString().slice(0,5),note:notes.join('备注').trim()}
-  if (/前天|昨天|今天/.test(text)) entry.date=offset(dateKey(now),text.includes('前天')?-2:text.includes('昨天')?-1:0)
+  const [localDay,localTime]=localParts(now)
+  const entry={date:selected,time:localTime,note:notes.join('备注').trim()}
+  if (/前天|昨天|今天/.test(text)) entry.date=offset(localDay,text.includes('前天')?-2:text.includes('昨天')?-1:0)
   if (/明天|后天|[0-9]月[0-9]/.test(text)) throw new Error('请先在首页选好日期，再说这条记录。')
   const ago=text.match(/(\d+)分钟?前/)
   const clock=text.match(/(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|夜里)?(\d{1,2})(?:点钟?|时(?!间)|:)(半|1刻|3刻|\d{1,2}(?!\d|分钟|毫升|ml)分?)?/)
   if(ago){
     const then=new Date(now.getTime()-Number(ago[1])*60000)
-    entry.date=dateKey(then)
-    entry.time=then.toTimeString().slice(0,5)
+    ;[entry.date,entry.time]=localParts(then)
     text=text.replace(ago[0],'')
   }else if(clock){
     let hour=Number(clock[2])

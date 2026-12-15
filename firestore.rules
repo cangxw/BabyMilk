@@ -1,0 +1,113 @@
+rules_version = '2';
+// families/{id}: owner UID, member UIDs and aliases, family name and reporting time zone.
+// invites/{token}: random single-use token pointing to a family, created at server time.
+// babies/{id}: nickname, optional birthday. entries/{id}: immutable author, revision,
+// local date/time, note and values specific to the selected activity.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function uid() { return request.auth.uid; }
+    function signed() { return request.auth != null; }
+    function family(f) { return /databases/$(database)/documents/families/$(f); }
+    function invitation(t) { return /databases/$(database)/documents/invites/$(t); }
+    function member(f) { return signed() && uid() in get(family(f)).data.users; }
+    function owner(f) { return signed() && get(family(f)).data.owner == uid(); }
+    function active(f) { return !get(family(f)).data.get('closing',false); }
+    function short(s) { return s is string && s.size() > 0 && s.size() <= 32; }
+    function autoId(id) { return id is string && id.matches('^[a-zA-Z0-9]{20}$'); }
+    function isToken(t) { return t is string && t.matches('^[a-f0-9]{48}$'); }
+    function validInvite(t,f) {
+      return isToken(t) && get(invitation(t)).data.family == f &&
+        request.time < get(invitation(t)).data.created + duration.value(24,'h') &&
+        !existsAfter(invitation(t));
+    }
+    match /invites/{token} {
+      allow get: if signed() && isToken(token);
+      allow list: if signed() && owner(resource.data.family);
+      allow create: if isToken(token) && request.resource.data.keys().hasOnly(['family','created'])
+        && autoId(request.resource.data.family) && request.resource.data.created == request.time && owner(request.resource.data.family)
+        && active(request.resource.data.family);
+      allow delete: if owner(resource.data.family) || (signed() &&
+        getAfter(family(resource.data.family)).data.lastJoin == token &&
+        uid() in getAfter(family(resource.data.family)).data.users);
+    }
+    match /families/{fid} {
+      function validMembers(d) {
+        return d.users is list && d.users.size() <= 20 && d.users.size() == d.users.toSet().size()
+          && d.names is map && d.names.keys().toSet() == d.users.toSet() && d.owner in d.users;
+      }
+      function newFamily(d) {
+        return signed() && d.keys().hasOnly(['owner','users','names','name','zone','lastJoin'])
+          && d.owner == uid() && d.users == [uid()] && validMembers(d) && short(d.names[uid()])
+          && short(d.name) && d.zone is string && d.zone.size() <= 64 && d.lastJoin == '';
+      }
+      function join(d,old) {
+        return !(uid() in old.users) && d.users == old.users.concat([uid()])
+          && d.diff(old).affectedKeys().hasOnly(['users','names','lastJoin'])
+          && d.names.diff(old.names).affectedKeys().hasOnly([uid()]) && short(d.names[uid()])
+          && validInvite(d.lastJoin,fid);
+      }
+      function leave(d,old) {
+        return d.diff(old).affectedKeys().hasOnly(['users','names']) &&
+          d.names.diff(old.names).addedKeys().size() == 0 &&
+          d.names.diff(old.names).changedKeys().size() == 0 &&
+          d.names.diff(old.names).removedKeys().size() == 1 &&
+          (old.owner == uid() || (uid() in old.users && !(uid() in d.users)));
+      }
+      allow read: if signed() && uid() in resource.data.users;
+      allow create: if autoId(fid) && newFamily(request.resource.data);
+      function close(d,old) {
+        return old.owner == uid() && old.users == [uid()] &&
+          ((d.diff(old).affectedKeys().hasOnly(['closing']) && d.closing == true) ||
+           (old.get('closing',false) && d == {'closed':true}));
+      }
+      allow update: if signed() && (close(request.resource.data,resource.data) ||
+        (active(fid) && validMembers(request.resource.data) &&
+        (leave(request.resource.data,resource.data) || join(request.resource.data,resource.data))));
+
+      match /babies/{bid} {
+        function validBaby(d) {
+          return d.keys().hasOnly(['name','birthday']) && short(d.name) && d.name.size() <= 16
+            && d.birthday is string && (d.birthday == '' || d.birthday.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+        }
+        allow read: if member(fid);
+        allow create: if signed() && autoId(bid) && getAfter(family(fid)).data.owner == uid() &&
+          !getAfter(family(fid)).data.get('closing',false) && validBaby(request.resource.data);
+        allow update: if owner(fid) && active(fid) && validBaby(request.resource.data);
+        allow delete: if owner(fid) && !active(fid);
+        match /entries/{eid} {
+          function fields(e,extra) {
+            return e.keys().hasOnly(['id','type','date','time','note','author','version'].concat(extra));
+          }
+          function stool(e) {
+            return e.color in ['','金黄','黄色','黄绿','绿色','棕色','黑色','红色','灰白'] &&
+              e.amount in ['','少量','中量','大量'] &&
+              e.texture in ['','水样','稀糊状','糊状','软条状','干硬','颗粒状'];
+          }
+          function valid(e) {
+            return e.id == eid && eid.matches('^[a-z0-9-]{1,64}$') &&
+              e.date.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
+              e.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') &&
+              e.note is string && e.note.size() <= 500 && e.version is int &&
+              (e.type == 'breast' && fields(e,['left','right']) && e.left is int && e.right is int && e.left >= 0 && e.right >= 0 &&
+                e.left + e.right > 0 && e.left + e.right <= 1440 ||
+              e.type == 'formula' && fields(e,['ml']) && e.ml is int && e.ml > 0 && e.ml <= 9999 ||
+              e.type == 'diaper' && ((e.kind in ['仅小便','干爽'] && fields(e,['kind'])) ||
+                (e.kind in ['仅大便','大小便'] && fields(e,['kind','color','amount','texture']) && stool(e))) ||
+              e.type == 'poop' && fields(e,['color','amount','texture']) && stool(e) ||
+              e.type == 'sleep' && fields(e,['minutes']) && e.minutes is int && e.minutes > 0 && e.minutes <= 1440 ||
+              e.type == 'growth' && fields(e,['weight','height']) && e.weight is number && e.height is number && e.weight > 0 &&
+                e.weight <= 200 && e.height > 0 && e.height <= 250);
+          }
+          function canEdit() { return member(fid) && (resource.data.author == uid() || owner(fid)); }
+          function hasBaby() { return exists(/databases/$(database)/documents/families/$(fid)/babies/$(bid)); }
+          allow read: if member(fid);
+          allow create: if member(fid) && active(fid) && hasBaby() && request.resource.data.author == uid()
+            && request.resource.data.version == 1 && valid(request.resource.data);
+          allow update: if canEdit() && active(fid) && hasBaby() && request.resource.data.author == resource.data.author &&
+            request.resource.data.version == resource.data.version + 1 && valid(request.resource.data);
+          allow delete: if canEdit();
+        }
+      }
+    }
+  }
+}

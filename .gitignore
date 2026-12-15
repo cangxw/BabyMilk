@@ -7,3 +7,9 @@ node_modules/
 backups/
 奶泡日记-*.json
 phone.png
+dist/
+.firebase/
+.firebaserc
+*.local.json
+*serviceAccount*.json
+*adminsdk*.json

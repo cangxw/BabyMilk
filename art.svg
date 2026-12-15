@@ -67,4 +67,15 @@
  <path d="M135 55v32" stroke="#fff0b0"/>
  </g>
 </symbol>
+<symbol viewBox="0 0 48 48" id="sleep">
+  <path d="M33 37A18 18 0 0 1 15 6C10 22 22 32 39 28Q37 34 33 37Z" stroke="#8670b1" fill="#d2beff" stroke-width="2.3" stroke-linejoin="round"/>
+  <path d="M30 4l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#ffd972" stroke="#dda047" stroke-width="1.7"/>
+</symbol>
+<symbol viewBox="0 0 48 48" id="growth">
+  <g stroke="#318d78" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M24 41Q24 22 34 14" fill="none"/>
+   <path d="M26 25Q18 7 43 6Q43 25 26 25ZM23 33Q6 36 5 15Q25 15 23 33Z" fill="#86d9b5"/>
+   <path d="M12 40h24" />
+  </g>
+</symbol>
 </svg>

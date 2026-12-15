@@ -3,7 +3,7 @@ import { networkInterfaces } from 'node:os'
 import { readFile } from 'node:fs/promises'
 
 const port = Number(process.env.PORT || 8766)
-const files = ['index.html','app.js','model.js','style.css','art.svg','field.svg','logo.svg']
+const files = ['index.html','app.js','model.js','i18n.js','speech.js','style.css','art.svg','field.svg','logo.svg']
 const mime = {html:'text/html',css:'text/css',svg:'image/svg+xml',js:'text/javascript'}
 const server = http.createServer(async (req,res)=>{
   let file = req.url.split('?')[0].slice(1) || 'index.html'

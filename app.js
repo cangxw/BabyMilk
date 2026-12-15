@@ -1,4 +1,12 @@
-import {types, colors, amounts, textures, kinds, today, timeNow, offset, validDate, hasStool, totals, validate, parseSpeech} from './model.js'
+import {types, colors, amounts, textures, kinds, today, timeNow, offset, validDate, hasStool, totals, validate} from './model.js'
+import {bootLanguage,language,languages,say,t} from './i18n.js'
+import {asMl,asOz,examples as phrases,transcribe} from './speech.js'
+bootLanguage()
+let ounces=false
+try{ounces=localStorage.getItem('milk-unit')==='oz'}catch{}
+const unit=()=>ounces?'fl oz':'ml'
+const volume=ml=>ounces?asOz(ml):ml
+const unitSwitch=()=>`<div class="units"><button type="button" data-act="unit" data-value="ml" aria-pressed="${!ounces}">ml</button><button type="button" data-act="unit" data-value="oz" aria-pressed="${ounces}">US fl oz</button></div>`
 
 const paths={
   mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-3 0h6"/>',
@@ -22,7 +30,9 @@ const $ = sel => document.querySelector(sel)
 const main = $('#main'), dialog = $('#sheet')
 document.querySelectorAll('i[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
 const key = 'milk-diary-v1'
-const categories = Object.keys(types)
+const hosted=Boolean($('meta[name="cloud"]'))
+let cloud=null
+const categories = ['breast','formula','diaper','poop']
 let data={version:1,name:'宝宝',entries:[]}
 let storageOK = true
 let view='home', day=today(), lastDay=day, filter='all', metric='breast'
@@ -57,6 +67,7 @@ function commit(next, msg, selectedDay) {
 }
 function stamp(d) {
   const date=new Date(d+'T12:00')
+  if(language()!=='zh')return new Intl.DateTimeFormat(languages[language()],{month:'short',day:'numeric',weekday:'short',year:d.slice(0,4)===today().slice(0,4)?undefined:'numeric'}).format(date)
   if(d.slice(0,4)!==today().slice(0,4)) return d.replaceAll('-','.')
   return `${date.getMonth()+1}月${date.getDate()}日 <span>周${'日一二三四五六'[date.getDay()]}</span>`
 }
@@ -68,7 +79,10 @@ function calendar() {
   </div>`
 }
 function summary(sum) {
-  return `<div class="metrics">${categories.map(t=>`<div><div>${types[t][2]}</div><strong class="${sum[t]>=1000?'long':''}">${sum[t]}</strong><span>${types[t][3]}</span></div>`).join('')}</div>`
+  return `<div class="metrics">${categories.map(k=>{
+    const value=k==='formula'?volume(sum[k]):sum[k]
+    return `<div><div>${types[k][2]}</div><strong class="${String(value).length>=4?'long':''}">${value}</strong><span>${k==='formula'?unit():types[k][3]}</span></div>`
+  }).join('')}</div>`
 }
 function details(e) {
   const items=[]
@@ -76,7 +90,9 @@ function details(e) {
     if(e.left) items.push(`左侧 ${e.left} 分钟`)
     if(e.right) items.push(`右侧 ${e.right} 分钟`)
   }
-  if(e.type==='formula') items.push(`${e.ml} ml`)
+  if(e.type==='formula') items.push(`${volume(e.ml)} ${unit()}`)
+  if(e.type==='sleep')items.push(`${e.minutes} ${t('分钟')}`)
+  if(e.type==='growth')items.push(`${e.height} cm · ${e.weight} kg`)
   if(e.type==='diaper') items.push(e.kind)
   if(hasStool(e)){
     if(e.color) items.push(`<b class="swatch" style="background:${colors[e.color]}"></b>${e.color}`)
@@ -88,13 +104,14 @@ function details(e) {
 function timeline(entries) {
   const list=entries.filter(e=>filter==='all'||e.type===filter||(filter==='poop'&&hasStool(e)))
   const when = day===today()?'今天':'这一天'
+  const emptyText=say(when+'还没有'+(filter==='all'?'':types[filter][1])+'记录','まだ記録がありません','No entries for this day')
   return `<section class="panel timeline">
    <div class="panel-head"><h2>${icon('clock')}记录时间轴<span class="count">${list.length}</span></h2>
-   <div class="filters">${['all',...categories].map(t=>`<button data-act="filter" data-value="${t}" aria-pressed="${t===filter}">${t==='all'?'全部':types[t][1]}</button>`).join('')}</div></div>
+   <div class="filters">${['all',...Object.keys(types)].map(t=>`<button data-act="filter" data-value="${t}" aria-pressed="${t===filter}">${t==='all'?'全部':types[t][1]}</button>`).join('')}</div></div>
    ${list.length?`<div class="list">${list.map(e=>`<button data-act="edit" data-value="${e.id}" class="entry ${e.type}">
     <time>${e.time}</time><span class="marker">${art(e.type)}</span>
-    <span class="description"><strong>${types[e.type][0]}</strong><span>${details(e)}</span>${e.note?`<small>${escape(e.note)}</small>`:''}</span>${icon('right')}
-   </button>`).join('')}</div>`:`<div class="blank">${art('empty')}<h3>${when}还没有${filter==='all'?'':types[filter][1]}记录</h3>
+    <span class="description"><strong>${types[e.type][0]}</strong><span>${details(e)}</span>${e.note?`<small class="literal">${escape(e.note)}</small>`:''}${cloud?`<small class="literal">${escape(cloud.author(e))}</small>`:''}</span>${icon('right')}
+   </button>`).join('')}</div>`:`<div class="blank">${art('empty')}<h3>${emptyText}</h3>
    <p>点击上方卡片，记下宝宝的日常吧</p></div>`}
   </section>`
 }
@@ -109,11 +126,18 @@ function home() {
   <section class="quick" aria-label="快速添加记录">
     ${categories.map(t=>`<button class="tile ${t}" data-act="new" data-value="${t}">${art(t)}<span>${types[t][0]}</span><span class="plus">${icon('plus')}</span></button>`).join('')}
   </section>
+  <div class="extras">
+    <button data-act="new" data-value="sleep">${art('sleep')}睡眠</button>
+    <button data-act="new" data-value="growth">${art('growth')}成长</button>
+    <button data-act="remind">${icon('clock')}<span>喂奶提醒</span><small id="due"></small></button>
+  </div>
   ${timeline(list)}`
 }
 function stats() {
   const dates=Array.from({length:7},(_,i)=>offset(day,i-6))
   const week=dates.map(d=>totals(data.entries.filter(e=>e.date===d)))
+  for(const item of week)item.sleep??=0
+  for(const item of week)item.formula=volume(item.formula)
   const max=Math.max(1,...week.map(s=>s[metric]))
   return `<section class="panel stats"><div class="overview"><h1>七日汇总</h1>${calendar()}
   ${day!==today()?'<button data-act="today" class="return">今天</button>':''}</div>
@@ -122,18 +146,26 @@ function stats() {
   </section>
   <section class="panel trends">
     <div class="panel-head"><h2>${icon('chart')}每日趋势</h2>
-    <div class="filters">${categories.map(t=>`<button data-act="metric" data-value="${t}" aria-pressed="${metric===t}">${types[t][1]}</button>`).join('')}</div></div>
-    <p>${types[metric][2]}（${types[metric][3]}）</p>
+    <div class="filters">${[...categories,'sleep'].map(t=>`<button data-act="metric" data-value="${t}" aria-pressed="${metric===t}">${types[t][1]}</button>`).join('')}</div></div>
+    <p>${t(types[metric][2])} (${metric==='formula'?unit():t(types[metric][3])})</p>
     <div class="graph ${metric}">${week.map((s,i)=>`<button data-act="see" data-value="${dates[i]}" ${dates[i]<'1900-01-01'?'disabled':''}><strong>${s[metric]}</strong><span style="height:${Math.max(1,s[metric]/max*75)}%"></span><small>${dates[i]===today()?'今天':dates[i].slice(5).replace('-','/')}</small></button>`).join('')}</div>
     <p class="hint">点击日期可查看当天的记录</p>
-  </section>`
+  </section>${growthPanel()}`
 }
 function render() {
+  if(hosted && !cloud?.ready){
+    document.body.classList.add('gate')
+    if(cloud)cloud.gate()
+    return
+  }
+  document.body.classList.remove('gate')
+  if(cloud)cloud.range(day)
   $('#nickname').textContent=data.name
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.act===view))
   main.innerHTML=(storageOK?'':'<p class="warning">无法读取本机记录，已暂停保存。请检查浏览器的存储权限和设备日期。</p>')+
-    (view==='home'?home():stats())+
-    `<footer><button data-act="settings">${icon('lock')}数据仅保存在此浏览器 · 备份与恢复</button></footer>`
+    (cloud?.bar()||'')+(view==='home'?home():stats())+
+    `<footer><button data-act="settings">${icon('lock')}${cloud?'家庭管理与备份':'数据仅保存在此浏览器 · 备份与恢复'}</button></footer>`
+  showReminder()
 }
 function sheet(title, body, controls='', form='') {
   dialog.innerHTML=`<form id="${form||'options'}">
@@ -176,19 +208,26 @@ function stool(e) {
 function specific(e) {
   switch(e.type) {
     case 'breast': return counter('left','左侧时长','分钟',e.left,5,1440)+counter('right','右侧时长','分钟',e.right,5,1440)
-    case 'formula': return counter('ml','实际喝奶量','ml',e.ml,10,9999)+
-      `<div class="presets">${[30,60,90,120,150,180].map(v=>`<button type="button" data-act="preset" data-value="${v}">${v}</button>`).join('')}</div>`
+    case 'formula': return unitSwitch()+counter('ml','实际喝奶量',unit(),volume(e.ml||0),ounces?0.5:10,ounces?338:9999)+
+      `<div class="presets">${(ounces?[1,2,3,4,5,6]:[30,60,90,120,150,180]).map(v=>`<button type="button" data-act="preset" data-value="${v}">${v}</button>`).join('')}</div>`
     case 'diaper': return choices('kind','尿布情况',kinds,e.kind??kinds[0],true)+stool(e)
     case 'poop': return stool(e)
+    case 'sleep': return counter('minutes','睡眠时长','分钟',e.minutes,10,1440)
+    case 'growth':return ['height','weight'].map((k,i)=>`<label>${t(i?'体重':'身高')} (${i?'kg':'cm'})<input name="${k}" type="number" inputmode="decimal" min="0.01" step="0.01" max="${i?200:250}" value="${e[k]||''}" required></label>`).join('')
   }
 }
 function edit(e,transcript='') {
+  if(cloud && e.id && !cloud.canEdit(e)){
+    return sheet(art(e.type)+types[e.type][0],`<strong>${e.date}　${e.time}</strong><div>${details(e)}</div><p class="literal">${escape(e.note)}</p><p>仅记录人或家庭管理员可以修改。</p>`)
+  }
   sheet(art(e.type)+types[e.type][0],`
-    ${transcript?`<div class="review"><span>请核对填写结果</span><button type="button" data-act="retry">修改原话</button><p>${escape(transcript)}</p></div>`:''}
+    ${transcript?`<div class="review"><span>请核对填写结果</span><button type="button" data-act="retry">修改原话</button><p class="literal">${escape(transcript)}</p></div>`:''}
     <div class="dates">${dateField('date',e.date)}<label>时间<input type="time" name="time" value="${e.time}" required></label></div>
     ${specific(e)}
     <label>备注 <span class="optional">选填</span><textarea name="note" maxlength="500" rows="2" placeholder="写下想记住的细节…">${escape(e.note||'')}</textarea></label>`,
     (e.id?`<button type="button" aria-label="删除记录" class="danger" data-act="delete">${icon('trash')}删除</button>`:'')+save(e.id?'保存修改':'保存记录'),'record')
+  if(e.type==='formula'&&ounces){$('#ml').step='0.01';$('#ml').inputMode='decimal'}
+  if(e.type==='sleep'){$('#minutes').required=true;$('#minutes').min=1}
   $('#record').onsubmit=event=>{
     event.preventDefault()
     const f=Object.fromEntries(new FormData(event.target))
@@ -200,11 +239,14 @@ function edit(e,transcript='') {
       if(entry.left+entry.right<1||entry.left+entry.right>1440) return error('请填写喂养时长，合计 1 至 1440 分钟')
     }
     if(e.type==='formula'){
-      entry.ml=Number(f.ml)
+      entry.ml=ounces?asMl(f.ml):Number(f.ml)
       if(!entry.ml) return error('请填写实际喝奶量')
     }
     if(e.type==='diaper') entry.kind=f.kind
+    if(e.type==='sleep') entry.minutes=Number(f.minutes)
+    if(e.type==='growth'){entry.height=Number(f.height);entry.weight=Number(f.weight)}
     if(hasStool(entry)) Object.assign(entry,{color:f.color||'',amount:f.amount||'',texture:f.texture||''})
+    if(cloud)return cloud.save(entry,e.id?e:null)
     commit({...data,entries:[entry,...data.entries.filter(x=>x.id!==e.id)]},e.id?'记录已更新':'记录已保存',entry.date)
   }
   if(e.id) $('[data-act="delete"]').onclick=()=>confirmDelete(e)
@@ -217,9 +259,10 @@ function confirmDelete(e) {
   sheet('删除这条记录？',`<p>${e.date}　${e.time}　${types[e.type][0]}</p><p>删除后无法撤销。</p>`,
   '<button type="button" data-act="cancel">取消</button><button type="button" class="remove">确认删除</button>')
   $('[data-act="cancel"]').onclick=()=>edit(e)
-  $('.remove').onclick=()=>commit({...data,entries:data.entries.filter(x=>x.id!==e.id)},'记录已删除')
+  $('.remove').onclick=()=>cloud?cloud.save(null,e):commit({...data,entries:data.entries.filter(x=>x.id!==e.id)},'记录已删除')
 }
 function profile() {
+  if(cloud)return cloud.profiles()
   sheet(art('bear')+'宝宝资料',`<label>宝宝昵称<input name="nickname" type="text" maxlength="16" required value="${escape(data.name)}"></label>`,save('保存'),'profile')
   $('#profile').onsubmit=e=>{
     e.preventDefault()
@@ -229,6 +272,7 @@ function profile() {
   }
 }
 function settings() {
+  if(cloud)return cloud.settings()
   sheet('设置与备份',`<button type="button" data-act="profile" class="option">${art('bear')}宝宝资料<span>${escape(data.name)}</span>${icon('right')}</button>
     <div class="info"><strong>本机共 ${data.entries.length} 条记录</strong>
     <p>记录只保存在当前设备的此浏览器中，不会自动同步。清除网站数据或更换访问地址前，请导出备份并妥善保管。</p></div>
@@ -250,8 +294,8 @@ function settings() {
     }
   }
 }
-function download(){
-  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+function download(payload=data){
+  const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
   const a=document.createElement('a')
   a.href=url
   a.download=`奶泡日记-${today()}.json`
@@ -273,6 +317,7 @@ document.addEventListener('click',e=>{
   const btn=e.target.closest('[data-act]')
   if(!btn)return
   const {act,value}=btn.dataset
+  if(hosted && !cloud?.ready && act!=='close')return
   switch(act){
     case 'home':case 'stats': view=act; break
     case 'prev': day=offset(day,-1);break
@@ -288,12 +333,30 @@ document.addEventListener('click',e=>{
     case 'close':return dialog.close()
     case 'clear':return document.querySelectorAll('#stool input').forEach(i=>i.checked=false)
     case 'preset':$('#ml').value=value;return
+    case 'unit':{
+      if(ounces===(value==='oz'))return
+      const input=$('#ml')
+      const ml=ounces?asMl(input.value):Number(input.value)
+      ounces=value==='oz'
+      try{localStorage.setItem('milk-unit',value)}catch{}
+      const presets=$('.presets')
+      input.closest('.field').remove()
+      $('.units').remove()
+      presets.insertAdjacentHTML('beforebegin',specific({type:'formula',ml}))
+      presets.remove()
+      if(ounces){$('#ml').step='0.01';$('#ml').inputMode='decimal'}
+      render()
+      return
+    }
     case 'adjust':{
       const input=btn.parentElement.querySelector('input')
       input.value=Math.min(Number(input.max),Math.max(0,Number(input.value)+Number(value)))
       return
     }
     case 'profile':return profile()
+    case 'remind':return reminderSheet()
+    case 'cancel-reminder':localStorage.removeItem(reminderKey());dialog.close();render();return
+    case 'calendar-reminder':return exportAlarm()
     case 'settings':return settings()
     case 'download':return download()
     case 'upload':return $('#file').click()
@@ -305,6 +368,7 @@ dialog.addEventListener('change',e=>{
   if(e.target.name==='kind') $('#stool').hidden=!hasStool({type:'diaper',kind:e.target.value})
 })
 window.addEventListener('storage',e=>{
+  if(hosted)return
   if(e.key===key||e.key===null) {
     load()
     dialog.close()
@@ -321,18 +385,31 @@ function rollover(){
 }
 setInterval(rollover,30000)
 document.addEventListener('visibilitychange',rollover)
-load()
-render()
+if(hosted){
+  render()
+  main.innerHTML='<p class="loading">正在连接家庭日记…</p>'
+  import('./cloud/ui.js').then(({createCloud})=>{
+    cloud=createCloud({main,dialog,sheet,save,toast,error,escape,download,render,art,icon,key,
+      select(profile,entries,reset=false){
+        data={version:1,name:profile?.name||'宝宝',entries}
+        if(reset){dialog.close();day=lastDay=today();filter='all';view='home'}
+        render()
+      },
+      saved(date){dialog.close();if(date)day=date;filter='all';render()}
+    })
+    return cloud.start()
+  }).catch(()=>{main.innerHTML='<p class="loading">云端暂时无法连接，请检查网络后刷新。</p>'})
+}else{load();render()}
 
 function voiceInput(initial='') {
   const Recognition=window.isSecureContext&&(window.SpeechRecognition||window.webkitSpeechRecognition)
-  const examples=['母乳左边十分钟，右边五分钟','奶粉一百二十毫升','换尿布，有尿也有大便','大便金黄色，中量，糊状']
+  const examples=phrases[language()]
   sheet(icon('mic')+'语音记录',`
     <div class="dictation">
       ${Recognition?`<button type="button" id="listen">${icon('mic')}开始说话</button>
         <p>浏览器可能使用在线语音服务。也可以用键盘听写。</p>`:
         '<p>点下方输入框，再点手机键盘上的麦克风说话。也可以直接打字。</p>'}
-      <textarea id="speech" aria-label="语音内容" rows="3" maxlength="500" placeholder="例如，上午八点半喝了九十毫升奶粉">${escape(initial)}</textarea>
+      <textarea id="speech" aria-label="语音内容" rows="3" maxlength="500" placeholder="${examples[1]}">${escape(initial)}</textarea>
       <p role="status" id="listening"></p>
     </div>
     <div class="examples"><strong>一次说一条，试试这样说</strong>
@@ -364,7 +441,7 @@ function voiceInput(initial='') {
       const session=new Recognition()
       active=session
       const before=field.value.trim()
-      session.lang='zh-CN'
+      session.lang=languages[language()]
       session.continuous=false
       session.interimResults=true
       listen.innerHTML=icon('mic')+'结束说话'
@@ -379,7 +456,7 @@ function voiceInput(initial='') {
       session.onerror=event=>{
         if(active!==session)return
         const reason=({'not-allowed':'未获得麦克风权限','no-speech':'没有听到声音','network':'语音服务连接失败'})[event.error]||'语音识别暂不可用'
-        finish(reason+'，可改用键盘听写。')
+        finish(say(reason+'，可改用键盘听写。','マイクと通信環境を確認するか、キーボードの音声入力をお試しください。','Check microphone access and your connection, or try keyboard dictation.'))
       }
       session.onend=()=>{
         if(active!==session)return
@@ -403,9 +480,79 @@ function voiceInput(initial='') {
     if(!text) return error('请先说话或输入一条记录。')
     if(text.length>500) return error('请将内容缩短至 500 字以内。')
     let draft
-    try{draft=parseSpeech(text,day)}catch(err){return error(err.message)}
+    try{draft=transcribe(text,language(),day)}catch(err){return error(err.message)}
     dialog.removeEventListener('close',cancel)
     field.blur()
     edit(draft,text)
   }
 }
+
+function growthPanel(){
+  const rows=(cloud?cloud.growth():data.entries).filter(e=>e.type==='growth'&&e.date<=day)
+    .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+  function chart(k,label,unit){
+    const values=rows.map(e=>e[k])
+    const min=Math.min(...values),max=Math.max(...values)
+    const times=rows.map(e=>Date.parse(e.date+'T'+e.time+':00Z'))
+    const span=times.at(-1)-times[0]
+    const x=i=>span?8+(times[i]-times[0])/span*304:160
+    const y=i=>max===min?50:90-(values[i]-min)/(max-min)*80
+    return `<div class="curve"><span>${label}</span> <strong>${values.at(-1)} ${unit}</strong>
+      <svg viewBox="0 0 320 100" role="img" aria-label="${label}">
+      <polyline fill="none" stroke="currentColor" stroke-width="3" points="${values.map((v,i)=>x(i)+','+y(i)).join(' ')}"/>
+      ${values.map((v,i)=>`<circle cx="${x(i)}" cy="${y(i)}" r="4" fill="currentColor"><title>${rows[i].date} · ${v} ${unit}</title></circle>`).join('')}
+      </svg><p>${rows[0].date} — ${rows.at(-1).date}</p></div>`
+  }
+  return `<section class="panel growth-panel"><div class="panel-head"><h2>${art('growth')}成长曲线</h2>
+    <button data-act="new" data-value="growth">${icon('plus')}成长</button></div>
+    ${rows.length?`<div class="curves">${chart('height',t('身高'),'cm')}${chart('weight',t('体重'),'kg')}</div>
+    <details><summary>${say('测量明细','測定履歴','Measurements')} (${rows.length})</summary>
+    ${rows.slice().reverse().map(e=>`<button class="option" data-act="see" data-value="${e.date}">${e.date}<span>${details(e)}</span></button>`).join('')}</details>`:'<p>没有成长记录</p>'}</section>`
+}
+
+function reminderKey(){return 'milk-alarm:'+ (cloud?.scope||'device')}
+function alarm(){
+  try{return Number(localStorage.getItem(reminderKey()))||0}catch{return 0}
+}
+function alarmTime(ms){
+  return new Date(ms).toLocaleString(languages[language()],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
+}
+function showReminder(){
+  if(hosted&&!cloud?.ready)return
+  const when=alarm()
+  if($('#due'))$('#due').textContent=when?(when>Date.now()?Math.ceil((when-Date.now())/60000)+' '+t('分钟'):'!'):''
+  if(!when||Date.now()<when||document.hidden||dialog.open)return
+  sheet(icon('clock')+'喂奶提醒',`<p class="literal">${escape(data.name)} · ${alarmTime(when)}</p>`,
+    '<button type="button" class="primary" data-act="cancel-reminder">确定</button>')
+}
+function reminderSheet(){
+  const when=alarm()
+  sheet(icon('clock')+'喂奶提醒',`${when?`<strong>${alarmTime(when)}</strong><button type="button" class="option" data-act="calendar-reminder">${icon('calendar')}${say('导出到手机日历','カレンダー用ファイルを保存','Export calendar event')}</button>`:''}
+    <label>${say('从现在起，多少分钟后提醒？','何分後に通知しますか？','Minutes from now')}<input type="number" name="delay" min="1" max="1440" inputmode="numeric" required></label>
+    <p>此设备页面保持打开时提醒</p><p>${say('关闭页面后需要手机日历提醒，请先设置并导入日历文件。日历提醒需单独取消。','ページを閉じる場合は設定後に端末のカレンダーに取り込んでください。解除も別途必要です。','For reminders with the page closed, save and import the calendar file. Cancel calendar events separately.')}</p>`,
+    (when?'<button type="button" data-act="cancel-reminder">取消提醒</button>':'')+save('设置提醒'),'reminder')
+  $('#reminder').onsubmit=e=>{
+    e.preventDefault()
+    try{localStorage.setItem(reminderKey(),String(Date.now()+Number(e.target.delay.value)*60000))}
+    catch{return error(say('无法保存提醒','保存できません','Unable to save reminder'))}
+    showReminder()
+    reminderSheet()
+  }
+}
+function exportAlarm(){
+  const when=alarm()
+  if(!when)return
+  const iso=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'')
+  const label=t('喂奶提醒')
+  const text=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MilkDiary//Reminder//EN','BEGIN:VEVENT',
+    'UID:'+when+'@milkdiary','DTSTAMP:'+iso(Date.now()),'DTSTART:'+iso(when),'DTEND:'+iso(when+60000),
+    'SUMMARY:'+label,'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:PT0M','DESCRIPTION:'+label,
+    'END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/calendar;charset=utf-8'}))
+  a.download='milk-reminder.ics'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),15000)
+}
+setInterval(showReminder,10000)
+document.addEventListener('visibilitychange',showReminder)

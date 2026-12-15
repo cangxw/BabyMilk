@@ -1,0 +1,21 @@
+{
+  "hosting": {
+    "public": "dist",
+    "predeploy": ["node scripts/build.mjs"],
+    "headers": [
+      { "source": "**", "headers": [
+        {"key":"Cache-Control","value":"no-cache"},
+        {"key":"Referrer-Policy","value":"no-referrer"},
+        {"key":"X-Content-Type-Options","value":"nosniff"},
+        {"key":"X-Frame-Options","value":"DENY"}
+      ]}
+    ]
+  },
+  "firestore": { "rules": "firestore.rules", "location": "asia-northeast1" },
+  "emulators": {
+    "auth":{"host":"127.0.0.1","port":9909},
+    "firestore":{"host":"127.0.0.1","port":8188},
+    "hosting":{"host":"127.0.0.1","port":5105},
+    "ui":{"enabled":false}
+  }
+}
