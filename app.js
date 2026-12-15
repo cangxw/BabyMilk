@@ -1,6 +1,7 @@
 import {types, colors, amounts, textures, kinds, today, timeNow, offset, validDate, hasStool, totals, validate} from './model.js'
 import {bootLanguage,language,languages,say,t} from './i18n.js'
 import {asMl,asOz,examples as phrases,transcribe} from './speech.js'
+import {createDictation} from './dictation.js'
 import {paper,applyTheme,readTheme,themeButton,themeChoices,themeImage} from './theme.js'
 import {mark} from './marks.js'
 import {portrait,editAvatar} from './avatar.js'
@@ -474,71 +475,47 @@ function voiceInput(initial='') {
     </div>`,save('填入表单'),'voice')
   const form=$('#voice'), field=$('#speech'), listen=$('#listen'), status=$('#listening')
   const submit=form.querySelector('button[type=submit]')
-  let active=null,timeout
-  function finish(message=''){
-    const session=active
-    active=null
-    clearTimeout(timeout)
-    if(session) session.abort()
-    field.readOnly=false
-    submit.disabled=false
-    if(listen) listen.innerHTML=icon('mic')+'开始说话'
-    status.textContent=message
-  }
-  const cancel=()=>finish()
-  dialog.addEventListener('close',cancel,{once:true})
+  let before=''
+  const dictation=createDictation({
+    Recognition,lang:languages[language()],dialog,
+    onText:text=>{field.value=[before,text].filter(Boolean).join('，')},
+    onState(state,code){
+      field.readOnly=submit.disabled=dictation.active
+      listen.disabled=state==='stopping'
+      listen.innerHTML=icon('mic')+(dictation.active?'结束说话':'开始说话')
+      if(state==='error'){
+        const reason=({'not-allowed':'未获得麦克风权限','no-speech':'没有听到声音','network':'语音服务连接失败'})[code]||'语音识别暂不可用'
+        status.textContent=say(reason+'，可改用键盘听写。','マイクと通信環境を確認するか、キーボードの音声入力をお試しください。','Check microphone access and your connection, or try keyboard dictation.')
+      }else status.textContent={
+        starting:'正在启动麦克风…',listening:'正在听，请说普通话…',stopping:'正在识别…',
+        failed:'无法启动麦克风，请使用键盘听写。',cancelled:'已停止听写，请核对文字。',
+        review:field.value.trim()===before?'没有听清，请再试一次或用键盘听写。':'请检查文字，再填入表单。'
+      }[state]
+    }
+  })
   if(!Recognition) field.focus()
   if(listen) listen.onclick=()=>{
-    if(active){
-      active.stop()
-      status.textContent='正在识别…'
-      return
-    }
-    try {
-      const session=new Recognition()
-      active=session
-      const before=field.value.trim()
-      session.lang=languages[language()]
-      session.continuous=false
-      session.interimResults=true
-      listen.innerHTML=icon('mic')+'结束说话'
-      status.textContent='正在启动麦克风…'
-      field.readOnly=true
-      submit.disabled=true
-      session.onstart=()=>{if(active===session) status.textContent='正在听，请说普通话…'}
-      session.onresult=event=>{
-        if(active!==session)return
-        field.value=[before,Array.from(event.results,r=>r[0].transcript).join('')].filter(Boolean).join('，')
-      }
-      session.onerror=event=>{
-        if(active!==session)return
-        const reason=({'not-allowed':'未获得麦克风权限','no-speech':'没有听到声音','network':'语音服务连接失败'})[event.error]||'语音识别暂不可用'
-        finish(say(reason+'，可改用键盘听写。','マイクと通信環境を確認するか、キーボードの音声入力をお試しください。','Check microphone access and your connection, or try keyboard dictation.'))
-      }
-      session.onend=()=>{
-        if(active!==session)return
-        active=null
-        finish(field.value.trim()===before?'没有听清，请再试一次或用键盘听写。':'请检查文字，再填入表单。')
-      }
-      session.start()
-      timeout=setTimeout(()=>finish('已停止听写，请核对文字。'),30000)
-    }catch{finish('无法启动麦克风，请使用键盘听写。')}
+    if(dictation.active)return dictation.stop()
+    field.blur()
+    before=field.value.trim()
+    dictation.start()
   }
+  form.querySelector('[data-act="close"]').addEventListener('click',dictation.cancel)
   form.querySelectorAll('[data-example]').forEach(btn=>btn.onclick=()=>{
-    finish()
+    dictation.cancel()
+    status.textContent=''
     field.value=examples[btn.dataset.example]
     $('.error').textContent=''
   })
   field.oninput=()=>{$('.error').textContent='';status.textContent=''}
   form.onsubmit=event=>{
     event.preventDefault()
-    if(active)return
+    if(dictation.active)return
     const text=field.value.trim()
     if(!text) return error('请先说话或输入一条记录。')
     if(text.length>500) return error('请将内容缩短至 500 字以内。')
     let draft
     try{draft=transcribe(text,language(),day)}catch(err){return error(err.message)}
-    dialog.removeEventListener('close',cancel)
     field.blur()
     edit(draft,text)
   }
