@@ -1,6 +1,8 @@
 # 奶泡日记 · ミルク日記 · Milk Diary
 
-[打开家庭云端版](https://milk-diary-jp-7cf9a2.web.app/) · [打开原来的本机版](https://cangxw.github.io/BabyMilk/)
+[打开家庭云端版 · milpo.web.app](https://milpo.web.app/) · [打开原来的本机版](https://cangxw.github.io/BabyMilk/)
+
+[原云端网址](https://milk-diary-jp-7cf9a2.web.app/) 继续可用。在新网址使用同一个 Google 账号登录即可查看原家庭和记录，无需再次导入。语言、奶量单位和网页提醒保存在各网址的浏览器存储中，请在新网址单独设置。
 
 ![云端版访问二维码](milk-diary-qr.png)
 
@@ -36,4 +38,5 @@
 - 云端版开发使用 Node.js 24、pnpm 和 Java 21。在仓库根目录运行 `pnpm install --frozen-lockfile`，再运行 `node --test` 和 `pnpm run test:rules`。规则测试只访问本机模拟器，使用虚拟家庭。
 - 通过 `pnpm run demo` 启动本机演示，访问 http://127.0.0.1:5105/ 。模拟版本只应使用虚拟数据。运行中可另开终端执行 `node scripts/verify-rules.mjs`，退出后再构建正式版。
 - Firebase Hosting 仅发布 dist，部署前自动重建正式版。正式版通过同域 `/__/firebase/init.json` 获取网页应用配置。发布前确保目标项目已注册 Web 应用，已开启 Google 登录，且默认数据库为东京标准版。登录 Firebase CLI 后运行 `npx -y firebase-tools@latest deploy --only firestore:rules,hosting --project milk-diary-jp-7cf9a2`。
+- 每次发布并检查原云端站点后，运行 `npx -y firebase-tools@latest hosting:clone milk-diary-jp-7cf9a2:live milpo:live --project milk-diary-jp-7cf9a2` 将同一版本发布到 milpo.web.app。核对两个网址的页面和登录入口。
 - GitHub Pages 继续使用根目录的本机版入口。切勿提交本地登录配置、密钥、邀请、个人记录或备份。广泛开放前请复核 Firestore 规则、隐私说明和用量限制。
